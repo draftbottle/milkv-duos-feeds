@@ -1,0 +1,56 @@
+#!/bin/sh /etc/rc.common
+# Load the AIC8800 SDIO WiFi modules on Milk-V Duo S with mainline Linux.
+# The driver handles the WiFi power/enable pins and SDIO rescan itself;
+# firmware is installed in /lib/firmware/aic8800.
+
+START=15
+STOP=20
+
+MODDIR=/lib/modules/$(uname -r)
+
+aic8800_start() {
+	[ -d /sys/module/aic8800_bsp ] || {
+		insmod "$MODDIR/aic8800_bsp.ko" || {
+			logger -t aic8800 "failed to load aic8800_bsp"
+			return 1
+		}
+	}
+	[ -d /sys/module/aic8800_fdrv ] || {
+		insmod "$MODDIR/aic8800_fdrv.ko" || {
+			logger -t aic8800 "failed to load aic8800_fdrv"
+			return 1
+		}
+	}
+
+	# Wait up to 20 seconds for the wiphy to be registered (firmware download
+	# and calibration can take a moment after insmod).
+	local i=0
+	while [ ! -d /sys/class/ieee80211/phy0 ] && [ "$i" -lt 20 ]; do
+		sleep 1
+		i=$((i + 1))
+	done
+
+	if [ ! -d /sys/class/ieee80211/phy0 ]; then
+		logger -t aic8800 "no wiphy registered"
+		return 1
+	fi
+
+	# Generate /etc/config/wireless once from the discovered radio if it has
+	# not been created yet. wpad starts later (S19) and picks up the config.
+	if [ ! -f /etc/config/wireless ] && [ -x /sbin/wifi ]; then
+		/sbin/wifi config
+	fi
+}
+
+boot() {
+	aic8800_start
+}
+
+start() {
+	aic8800_start
+}
+
+stop() {
+	rmmod aic8800_fdrv 2>/dev/null
+	rmmod aic8800_bsp 2>/dev/null
+}

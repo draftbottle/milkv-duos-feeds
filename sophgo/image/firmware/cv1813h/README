@@ -1,0 +1,8 @@
+RISC-V Duo S firmware for the mainline 7.3 image.
+
+fip.bin: prebuilt FIP (BL2 + OpenSBI + vendor U-Boot 2021.10) extracted from the
+previous iStoreOS/vizos RISC-V Duo S build. U-Boot loads /boot.sd from the FAT
+boot partition and boots FIT configuration config-cv18xx-openwrt at 0x80200000.
+The original U-Boot source is the vizos uboot-sophgo package based on
+https://github.com/draftbottle/uboot-sophgo commit
+59f64ab3055253b2cc752391c3c6f37fa1f84e10.

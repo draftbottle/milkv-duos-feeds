@@ -1,0 +1,8 @@
+*.log
+*.orig
+*.rej
+*.swp
+*~
+.DS_Store
+__pycache__/
+/configs/*.local

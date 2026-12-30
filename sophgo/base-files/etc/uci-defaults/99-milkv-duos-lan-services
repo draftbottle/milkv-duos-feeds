@@ -1,0 +1,12 @@
+#!/bin/sh
+# The Duo S has a single Ethernet port configured as a DHCP client on the
+# upstream LAN. Do not offer DHCPv4/DHCPv6 or router advertisements on lan;
+# the upstream router remains the DHCP server for this network.
+
+uci -q get dhcp.lan >/dev/null || exit 0
+
+uci -q set dhcp.lan.ignore='1'
+uci -q set dhcp.lan.dhcpv6='disabled'
+uci -q set dhcp.lan.ra='disabled'
+uci commit dhcp
+exit 0

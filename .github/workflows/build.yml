@@ -1,0 +1,138 @@
+name: Build Milk-V Duo S OpenWrt
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Duo S (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            subtarget: cv1813h_arm64
+            image: milkv-duo-arm64.img
+            toolchain: toolchain-aarch64_generic_gcc-14.3.0_musl
+            toolchain_url: https://downloads.openwrt.org/releases/25.12.7/targets/armsr/armv8/openwrt-toolchain-25.12.7-armsr-armv8_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+            toolchain_sha256: a282e9371a3a60a7cdc57d0302aaa237d207aa605b4f3e80599b21d520af294e
+          - arch: riscv64
+            subtarget: cv1813h
+            image: milkv-duo-riscv64.img
+            toolchain: toolchain-riscv64_generic_gcc-14.3.0_musl
+            toolchain_url: https://downloads.openwrt.org/releases/25.12.7/targets/sifiveu/generic/openwrt-toolchain-25.12.7-sifiveu-generic_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+            toolchain_sha256: 2c266de936374b346b7e25690ede634d470eb282d8bf30298cc031f70696ead1
+    steps:
+      - name: Checkout milkv-duos feed
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -af || true
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential cpio file flex gawk gettext git \
+            libelf-dev liblzma-dev libncurses-dev libssl-dev libzstd-dev \
+            pkg-config python3 python3-setuptools rsync swig time unzip wget \
+            xz-utils zstd zlib1g-dev
+
+      - name: Clone OpenWrt v25.12.7
+        run: |
+          git clone --depth 1 --branch v25.12.7 https://github.com/openwrt/openwrt.git openwrt
+          git -C openwrt rev-parse HEAD
+
+      - name: Update and install OpenWrt feeds
+        working-directory: openwrt
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Download official ${{ matrix.arch }} toolchain
+        env:
+          TOOLCHAIN_URL: ${{ matrix.toolchain_url }}
+          TOOLCHAIN_SHA256: ${{ matrix.toolchain_sha256 }}
+          TOOLCHAIN_NAME: ${{ matrix.toolchain }}
+        run: |
+          archive="$RUNNER_TEMP/toolchain.tar.zst"
+          curl -fL --retry 5 --retry-delay 5 -o "$archive" "$TOOLCHAIN_URL"
+          echo "$TOOLCHAIN_SHA256  $archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/toolchain-extract"
+          tar --zstd -xf "$archive" -C "$RUNNER_TEMP/toolchain-extract"
+          toolchain_dir=$(find "$RUNNER_TEMP/toolchain-extract" -maxdepth 3 -type d -name "$TOOLCHAIN_NAME" -print -quit)
+          test -n "$toolchain_dir"
+          mkdir -p "$GITHUB_WORKSPACE/toolchains"
+          cp -a "$toolchain_dir" "$GITHUB_WORKSPACE/toolchains/"
+          test -d "$GITHUB_WORKSPACE/toolchains/$TOOLCHAIN_NAME/bin"
+          rm -rf "$RUNNER_TEMP/toolchain-extract" "$archive"
+          df -h
+
+      - name: Build ${{ matrix.arch }} image
+        env:
+          OPENWRT_TOPDIR: ${{ github.workspace }}/openwrt
+          FEED_DIR: ${{ github.workspace }}
+          FEED_NAME: milkv-duos
+          CONFIG_SNAPSHOT: ${{ github.workspace }}/configs/milkv-duos-${{ matrix.arch }}.config
+          UPDATE_CONFIG_SNAPSHOT: "0"
+          BUILD_LOG: ${{ runner.temp }}/milkv-duos-${{ matrix.arch }}-build.log
+          TOOLCHAIN: ${{ github.workspace }}/toolchains/${{ matrix.toolchain }}
+        run: |
+          chmod +x scripts/build-milkv-duos.sh scripts/install.sh
+          ./scripts/build-milkv-duos.sh --arch "${{ matrix.arch }}" -j"$(nproc)"
+
+      - name: Verify image checksums
+        run: |
+          out="openwrt/bin/targets/sophgo/${{ matrix.subtarget }}"
+          test -f "$out/${{ matrix.image }}"
+          (cd "$out" && sha256sum -c --ignore-missing sha256sums)
+          ls -lh "$out/${{ matrix.image }}"
+          sha256sum "$out/${{ matrix.image }}" | tee "$RUNNER_TEMP/image.sha256"
+
+      - name: Upload image and manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: milkv-duos-${{ matrix.arch }}
+          path: |
+            openwrt/bin/targets/sophgo/${{ matrix.subtarget }}/${{ matrix.image }}
+            openwrt/bin/targets/sophgo/${{ matrix.subtarget }}/sha256sums
+            openwrt/bin/targets/sophgo/${{ matrix.subtarget }}/*.manifest
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: milkv-duos-${{ matrix.arch }}-build-log
+          path: ${{ runner.temp }}/milkv-duos-${{ matrix.arch }}-build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Add image checksum to job summary
+        if: always()
+        run: |
+          {
+            echo "### Milk-V Duo S ${{ matrix.arch }}"
+            if [ -f "$RUNNER_TEMP/image.sha256" ]; then
+              echo '```text'
+              cat "$RUNNER_TEMP/image.sha256"
+              echo '```'
+            else
+              echo "Image was not produced."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

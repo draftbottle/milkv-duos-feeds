@@ -1,0 +1,357 @@
+diff -ruN '--exclude=.gitignore' '--exclude=LICENSE' /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/Makefile target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/Makefile
+--- /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/Makefile	2026-12-29 20:15:31.362549425 +0800
++++ target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/Makefile	2026-12-29 20:37:17.060218887 +0800
+@@ -1,4 +1,4 @@
+-CONFIG_AIC8800_BTLPM_SUPPORT := m
++CONFIG_AIC8800_BTLPM_SUPPORT := n
+ CONFIG_AIC8800_WLAN_SUPPORT := m
+ CONFIG_AIC8800 := m
+ 
+@@ -6,8 +6,6 @@
+ obj-$(CONFIG_AIC8800_WLAN_SUPPORT) += aic8800_fdrv/
+ obj-$(CONFIG_AIC8800) += aic8800_bsp/
+ 
+-MAKEFLAGS +=-j$(shell nproc)
+-
+ ########## config option ##########
+ export CONFIG_USE_FW_REQUEST = n
+ export CONFIG_PREALLOC_RX_SKB = n
+diff -ruN '--exclude=.gitignore' '--exclude=LICENSE' /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_bsp/Makefile target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_bsp/Makefile
+--- /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_bsp/Makefile	2026-12-29 20:15:31.362549425 +0800
++++ target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_bsp/Makefile	2026-12-29 20:53:00.436630847 +0800
+@@ -4,6 +4,7 @@
+ CONFIG_AIC_FW_PATH = "/lib/firmware/aic8800"
+ export CONFIG_AIC_FW_PATH
+ ccflags-y += -DCONFIG_AIC_FW_PATH=\"$(CONFIG_AIC_FW_PATH)\"
++ccflags-y += -Wno-error=missing-prototypes -Wno-error=unused-function
+ 
+ MODULE_NAME := aic8800_bsp
+ ifeq ($(CONFIG_SDIO_SUPPORT), y)
+diff -ruN '--exclude=.gitignore' '--exclude=LICENSE' /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/Makefile target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/Makefile
+--- /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/Makefile	2026-12-29 20:15:31.374525821 +0800
++++ target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/Makefile	2026-12-29 20:56:41.991637046 +0800
+@@ -1,5 +1,6 @@
+ EXTRA_CFLAGS += $(USER_EXTRA_CFLAGS)
+ EXTRA_CFLAGS += -Wno-implicit-fallthrough
++ccflags-y += -Wno-error=missing-prototypes -Wno-error=implicit-fallthrough -Wno-error=unused-function
+ #EXTRA_CFLAGS += -Wno-unused-function
+ #EXTRA_CFLAGS += -Wno-maybe-uninitialized
+ #EXTRA_CFLAGS += -Wno-unused-variable
+@@ -303,7 +304,6 @@
+ ccflags-$(CONFIG_TX_NETIF_FLOWCTRL) += -DCONFIG_TX_NETIF_FLOWCTRL
+ 
+ ccflags-y += -DAIC_TRACE_INCLUDE_PATH=$(src)
+-MAKEFLAGS +=-j$(shell nproc)
+ 
+ ########## Platform support list ##########
+ CONFIG_PLATFORM_ROCKCHIP ?= n
+diff -ruN '--exclude=.gitignore' '--exclude=LICENSE' /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_defs.h target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_defs.h
+--- /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_defs.h	2026-12-29 20:15:31.378517953 +0800
++++ target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_defs.h	2026-12-29 20:55:40.824935073 +0800
+@@ -515,6 +515,7 @@
+ 	struct wireless_dev *wdev;
+ 	struct ieee80211_channel *chan;
+ 	unsigned int duration;
++	u64 cookie;
+ 	/* Used to avoid call of CFG80211 callback upon expiration of RoC */
+ 	bool mgmt_roc;
+ 	/* Indicate if we have switch on the RoC channel */
+diff -ruN '--exclude=.gitignore' '--exclude=LICENSE' /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_main.c target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_main.c
+--- /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_main.c	2026-12-29 20:15:31.382510085 +0800
++++ target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_main.c	2026-12-29 20:56:09.215962215 +0800
+@@ -4480,9 +4480,9 @@
+        printk("sta %pM found = %d\n", mac, found);
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
+        if(found)
+-               cfg80211_probe_status(rwnx_vif->ndev, mac, (u64)rwnx_vif->sta_probe.probe_id, 1, 0, false, GFP_ATOMIC);
++               cfg80211_probe_status(rwnx_vif->ndev, mac, (u64)rwnx_vif->sta_probe.probe_id, -1, 1, 0, false, GFP_ATOMIC);
+        else
+-               cfg80211_probe_status(rwnx_vif->ndev, mac, (u64)rwnx_vif->sta_probe.probe_id, 0, 0, false, GFP_ATOMIC);
++               cfg80211_probe_status(rwnx_vif->ndev, mac, (u64)rwnx_vif->sta_probe.probe_id, -1, 0, 0, false, GFP_ATOMIC);
+ #else
+ 	if(found)
+                 cfg80211_probe_status(rwnx_vif->ndev, mac, (u64)rwnx_vif->sta_probe.probe_id, 1, GFP_ATOMIC);
+@@ -4490,7 +4490,6 @@
+                 cfg80211_probe_status(rwnx_vif->ndev, mac, (u64)rwnx_vif->sta_probe.probe_id, 0, GFP_ATOMIC);
+ 
+ #endif
+-       rwnx_vif->sta_probe.probe_id ++;
+ }
+ /**
+  * @change_station: Modify a given station. Note that flags changes are not much
+@@ -4910,7 +4909,7 @@
+  *	later passes to cfg80211_probe_status().
+  */
+ int rwnx_cfg80211_probe_client(struct wiphy *wiphy, struct net_device *dev,
+-			const u8 *peer, u64 *cookie)
++			const u8 *peer, u64 cookie)
+ {
+ //       struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
+        struct rwnx_vif *vif = netdev_priv(dev);
+@@ -4935,7 +4934,7 @@
+        memcpy(vif->sta_probe.sta_mac_addr, peer, 6);
+        queue_work(vif->sta_probe.apmprobesta_wq, &vif->sta_probe.apmprobestaWork);
+ 
+-       *cookie = vif->sta_probe.probe_id;
++       vif->sta_probe.probe_id = cookie;
+ 
+        return 0;
+ 
+@@ -5080,7 +5079,7 @@
+ static int
+ rwnx_cfg80211_remain_on_channel_(struct wiphy *wiphy, struct wireless_dev *wdev,
+ 								struct ieee80211_channel *chan,
+-								unsigned int duration, u64 *cookie, bool mgmt_roc_flag)
++								unsigned int duration, u64 cookie, bool mgmt_roc_flag)
+ {
+ 	struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
+ 	//struct rwnx_vif *rwnx_vif = netdev_priv(wdev->netdev);
+@@ -5153,6 +5152,7 @@
+ 	roc_elem->wdev = wdev;
+ 	roc_elem->chan = chan;
+ 	roc_elem->duration = duration;
++	roc_elem->cookie = cookie;
+ 	roc_elem->mgmt_roc = mgmt_roc_flag;
+ 	roc_elem->on_chan = false;
+ 
+@@ -5165,8 +5165,6 @@
+ 
+ 	/* If no error, keep all the information for handling of end of procedure */
+ 	if (error == 0) {
+-		/* Set the cookie value */
+-		*cookie = (u64)(rwnx_hw->roc_cookie_cnt);
+ 		if (roc_cfm.status) {
+ 			// failed to roc
+ 			rwnx_hw->roc_elem = NULL;
+@@ -5188,8 +5186,9 @@
+ static int
+ rwnx_cfg80211_remain_on_channel(struct wiphy *wiphy, struct wireless_dev *wdev,
+ 								struct ieee80211_channel *chan,
+-								unsigned int duration, u64 *cookie)
++								unsigned int duration, u64 cookie, const u8 *rx_addr)
+ {
++	(void)rx_addr;
+ 	return rwnx_cfg80211_remain_on_channel_(wiphy, wdev, chan, duration, cookie, false);
+ }
+ 
+@@ -5328,7 +5327,11 @@
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0))
+ static int rwnx_cfg80211_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
+ 								 struct cfg80211_mgmt_tx_params *params,
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0))
++								 u64 cookie)
++#else
+ 								 u64 *cookie)
++#endif
+ #else
+ static int rwnx_cfg80211_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
+ 								 struct ieee80211_channel *channel, bool offchan,
+@@ -5405,14 +5408,13 @@
+ 			return -EINVAL;
+ 		}
+ 	} else {
+-		u64 cookie;
+ 		int error;
+ 
+ 		printk("mgmt rx remain on chan\n");
+ 
+ 		/* Start a ROC procedure for 30ms */
+ 		error = rwnx_cfg80211_remain_on_channel_(wiphy, wdev, channel,
+-												30, &cookie, true);
++												30, 0, true);
+ 		if (error) {
+ 			printk("mgmt rx chan err\n");
+ 			return error;
+@@ -6580,7 +6582,7 @@
+ 	.change_beacon = rwnx_cfg80211_change_beacon,
+ 	.stop_ap = rwnx_cfg80211_stop_ap,
+ 	.set_monitor_channel = rwnx_cfg80211_set_monitor_channel,
+-	.probe_client = rwnx_cfg80211_probe_client,
++	.probe_peer = rwnx_cfg80211_probe_client,
+ //	.mgmt_frame_register = rwnx_cfg80211_mgmt_frame_register,
+ 	.set_wiphy_params = rwnx_cfg80211_set_wiphy_params,
+ 	.set_txq_params = rwnx_cfg80211_set_txq_params,
+diff -ruN '--exclude=.gitignore' '--exclude=LICENSE' /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_msg_rx.c target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_msg_rx.c
+--- /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_msg_rx.c	2026-12-29 20:15:31.382510085 +0800
++++ target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_msg_rx.c	2026-12-29 20:56:09.215962215 +0800
+@@ -121,7 +121,7 @@
+ 			/* If mgmt_roc is true, remain on channel has been started by ourself */
+ 			if (!roc_elem->mgmt_roc) {
+ 				/* Inform the host that we have switch on the indicated off-channel */
+-				cfg80211_ready_on_channel(roc_elem->wdev, (u64)(rwnx_hw->roc_cookie_cnt),
++				cfg80211_ready_on_channel(roc_elem->wdev, roc_elem->cookie,
+ 									  roc_elem->chan, roc_elem->duration, GFP_ATOMIC);
+ 			}
+ 
+@@ -230,7 +230,7 @@
+ 	/* If RoC has been cancelled before we switched on channel, do not call cfg80211 */
+ 	if (!roc_elem->mgmt_roc && roc_elem->on_chan) {
+ 		/* Inform the host that off-channel period has expired */
+-		cfg80211_remain_on_channel_expired(roc_elem->wdev, (u64)(rwnx_hw->roc_cookie_cnt),
++		cfg80211_remain_on_channel_expired(roc_elem->wdev, roc_elem->cookie,
+ 										   roc_elem->chan, GFP_ATOMIC);
+ 	}
+ 
+diff -ruN '--exclude=.gitignore' '--exclude=LICENSE' /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_msg_tx.c target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_msg_tx.c
+--- /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_msg_tx.c	2026-12-29 20:15:31.382510085 +0800
++++ target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_msg_tx.c	2026-12-29 20:53:00.436630847 +0800
+@@ -22,6 +22,7 @@
+ #include "rwnx_strs.h"
+ #include "rwnx_main.h"
+ #include "rwnx_wakelock.h"
++#include <linux/string.h>
+ 
+ const struct mac_addr mac_addr_bcst = {{0xFFFF, 0xFFFF, 0xFFFF}};
+ 
+@@ -3428,7 +3429,7 @@
+ 		return -ENOMEM;
+ 
+ 	/* Set parameters for the MM_DBG_TRIGGER_REQ message */
+-	strncpy(req->error, msg, sizeof(req->error));
++	strscpy(req->error, msg, sizeof(req->error));
+ 
+ 	/* Send the MM_DBG_TRIGGER_REQ message to LMAC FW */
+ 	return rwnx_send_msg(rwnx_hw, req, 0, -1, NULL);
+diff -ruN '--exclude=.gitignore' '--exclude=LICENSE' /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_platform.c target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_platform.c
+--- /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_platform.c	2026-12-29 20:15:31.382510085 +0800
++++ target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_platform.c	2026-12-29 20:56:09.215962215 +0800
+@@ -727,7 +727,7 @@
+ 		p--;
+ 
+ 	p++;
+-	strncpy(val, dst, p -dst);
++	memcpy(val, dst, p - dst);
+ 	val[p - dst] = 0;
+ 	return 0;
+ }
+diff -ruN '--exclude=.gitignore' '--exclude=LICENSE' /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_rx.c target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_rx.c
+--- /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_rx.c	2026-12-29 20:15:31.382510085 +0800
++++ target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_rx.c	2026-12-29 20:51:20.264691565 +0800
+@@ -1151,7 +1151,7 @@
+ 
+ 	// Check for HE frames
+ 	if (rxvect->format_mod == FORMATMOD_HE_SU) {
+-		struct ieee80211_radiotap_he he;
++		struct ieee80211_radiotap_he he = {};
+ 		#define HE_PREP(f, val) cpu_to_le16(FIELD_PREP(IEEE80211_RADIOTAP_HE_##f, val))
+ 		#define D1_KNOWN(f) cpu_to_le16(IEEE80211_RADIOTAP_HE_DATA1_##f##_KNOWN)
+ 		#define D2_KNOWN(f) cpu_to_le16(IEEE80211_RADIOTAP_HE_DATA2_##f##_KNOWN)
+@@ -1207,8 +1207,12 @@
+ 		while ((pos - (u8 *)rtap) & 1)
+ 			pos++;
+ 		rtap->it_present |= cpu_to_le32(1 << IEEE80211_RADIOTAP_HE);
+-		memcpy(pos, &he, sizeof(he));
+-		pos += sizeof(he);
++		put_unaligned_le16(he.data1, pos); pos += 2;
++		put_unaligned_le16(he.data2, pos); pos += 2;
++		put_unaligned_le16(he.data3, pos); pos += 2;
++		put_unaligned_le16(he.data4, pos); pos += 2;
++		put_unaligned_le16(he.data5, pos); pos += 2;
++		put_unaligned_le16(he.data6, pos); pos += 2;
+ 	}
+ 
+ 	// Rx Chains
+diff -ruN '--exclude=.gitignore' '--exclude=LICENSE' /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_tdls.c target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_tdls.c
+--- /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_tdls.c	2026-12-29 20:15:31.382510085 +0800
++++ target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_tdls.c	2026-12-29 20:55:40.828936500 +0800
+@@ -751,13 +751,17 @@
+ 					  initiator, extra_ies, extra_ies_len, oper_class, chandef);
+ 
+ 	if (action_code == WLAN_PUB_ACTION_TDLS_DISCOVER_RES) {
+-		u64 cookie;
++		u64 cookie = 0;
+ 		#if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0))
+ 		struct cfg80211_mgmt_tx_params params;
+ 
+ 		params.len = skb->len;
+ 		params.buf = skb->data;
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0))
++		ret = rwnx_start_mgmt_xmit(rwnx_vif, NULL, &params, false, cookie);
++#else
+ 		ret = rwnx_start_mgmt_xmit(rwnx_vif, NULL, &params, false, &cookie);
++#endif
+ 		#else
+ 		ret = rwnx_start_mgmt_xmit(rwnx_vif, NULL, NULL, false, 0, skb->data, skb->len, false, false, &cookie);
+ 		#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0) */
+diff -ruN '--exclude=.gitignore' '--exclude=LICENSE' /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_tx.c target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_tx.c
+--- /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_tx.c	2026-12-29 20:15:31.386502217 +0800
++++ target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_tx.c	2026-12-29 20:55:40.828936500 +0800
+@@ -1585,7 +1585,11 @@
+  * @cookie: updated with a unique value to identify the frame with upper layer
+  *
+  */
+-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0))
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0))
++int rwnx_start_mgmt_xmit(struct rwnx_vif *vif, struct rwnx_sta *sta,
++						 struct cfg80211_mgmt_tx_params *params, bool offchan,
++						 u64 cookie)
++#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0))
+ int rwnx_start_mgmt_xmit(struct rwnx_vif *vif, struct rwnx_sta *sta,
+ 						 struct cfg80211_mgmt_tx_params *params, bool offchan,
+ 						 u64 *cookie)
+@@ -1657,7 +1661,9 @@
+ 		return -ENOMEM;
+ 	}
+ 
++#if (LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0))
+ 	*cookie = (unsigned long)skb;
++#endif
+ 
+ 	/*
+ 	 * Move skb->data pointer in order to reserve room for rwnx_txhdr
+@@ -1725,6 +1731,9 @@
+ 	sw_txhdr->rwnx_vif = vif;
+ 	sw_txhdr->skb = skb;
+ 	sw_txhdr->headroom = headroom;
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0))
++	sw_txhdr->cookie = cookie;
++#endif
+ 	sw_txhdr->map_len = skb->len - offsetof(struct rwnx_txhdr, hw_hdr);
+ #ifdef CONFIG_RWNX_AMSDUS_TX
+ 	sw_txhdr->amsdu.len = 0;
+@@ -1846,12 +1855,21 @@
+ 					   rwnx_txst.acknowledged);
+ #endif
+ 		/* Confirm transmission to CFG80211 */
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0))
++		cfg80211_mgmt_tx_status(&sw_txhdr->rwnx_vif->wdev,
++								sw_txhdr->cookie,
++								(skb->data + sw_txhdr->headroom),
++								sw_txhdr->frame_len,
++								rwnx_txst.acknowledged,
++								GFP_ATOMIC);
++#else
+ 		cfg80211_mgmt_tx_status(&sw_txhdr->rwnx_vif->wdev,
+ 								(unsigned long)skb,
+ 								(skb->data + sw_txhdr->headroom),
+ 								sw_txhdr->frame_len,
+ 								rwnx_txst.acknowledged,
+ 								GFP_ATOMIC);
++#endif
+ 	} else if ((txq->idx != TXQ_INACTIVE) &&
+ 			   (rwnx_txst.retry_required || rwnx_txst.sw_retry_required)) {
+ 		bool sw_retry = (rwnx_txst.sw_retry_required) ? true : false;
+diff -ruN '--exclude=.gitignore' '--exclude=LICENSE' /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_tx.h target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_tx.h
+--- /home/liushijiao/aic8800-milkv-duo-s/aicsemi/aic8800/aic8800_fdrv/rwnx_tx.h	2026-12-29 20:15:31.386502217 +0800
++++ target/linux/sophgo/files-7.3/drivers/net/wireless/aicsemi/aic8800/aic8800_fdrv/rwnx_tx.h	2026-12-29 20:55:40.824935073 +0800
+@@ -125,6 +125,7 @@
+ #endif
+ 	u32 need_cfm;
+ 	struct sk_buff *skb;
++	u64 cookie;
+ 
+ 	size_t map_len;
+ 	dma_addr_t dma_addr;
+@@ -147,7 +148,11 @@
+ 
+ u16 rwnx_select_txq(struct rwnx_vif *rwnx_vif, struct sk_buff *skb);
+ netdev_tx_t rwnx_start_xmit(struct sk_buff *skb, struct net_device *dev);
+-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0))
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0))
++int rwnx_start_mgmt_xmit(struct rwnx_vif *vif, struct rwnx_sta *sta,
++						 struct cfg80211_mgmt_tx_params *params, bool offchan,
++						 u64 cookie);
++#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0))
+ int rwnx_start_mgmt_xmit(struct rwnx_vif *vif, struct rwnx_sta *sta,
+ 						 struct cfg80211_mgmt_tx_params *params, bool offchan,
+ 						 u64 *cookie);

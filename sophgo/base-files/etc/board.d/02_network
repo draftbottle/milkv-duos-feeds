@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# The Milk-V Duo S has a single Ethernet port. Treat it as a LAN DHCP client
+# so it can obtain an address from the upstream router, matching the original
+# iStoreOS setup.
+
+. /lib/functions/uci-defaults.sh
+
+board_config_update
+
+ucidef_set_interface_lan 'eth0' 'dhcp'
+
+board_config_flush
+
+exit 0
