@@ -47,10 +47,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential cpio file flex gawk gettext git \
-            libelf-dev liblzma-dev libncurses-dev libssl-dev libzstd-dev \
+            bc bison build-essential cpio device-tree-compiler dosfstools \
+            e2fsprogs file flex gawk gettext git genimage libelf-dev \
+            liblzma-dev libncurses-dev libssl-dev libzstd-dev mtools \
             pkg-config python3 python3-setuptools rsync swig time unzip wget \
             xz-utils zstd zlib1g-dev
+
+      - name: Verify image build tools
+        run: |
+          export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
+          # FIT creation uses the host dtc. The feed image recipe resets PATH
+          # for genimage, so mkfs.vfat/mkfs.ext4/mtools must be system tools.
+          for tool in dtc genimage mkfs.vfat mkfs.ext4 mcopy mmd; do
+            command -v "$tool" >/dev/null 2>&1 || {
+              echo "Missing required host tool: $tool" >&2
+              exit 1
+            }
+          done
 
       - name: Clone OpenWrt v25.12.7
         run: |
@@ -70,7 +83,13 @@ jobs:
           TOOLCHAIN_NAME: ${{ matrix.toolchain }}
         run: |
           archive="$RUNNER_TEMP/toolchain.tar.zst"
-          curl -fL --retry 5 --retry-delay 5 -o "$archive" "$TOOLCHAIN_URL"
+          rm -f "$archive"
+          if ! curl -fL --http1.1 --retry 8 --retry-all-errors --retry-delay 5 \
+              --retry-max-time 600 --connect-timeout 30 -o "$archive" "$TOOLCHAIN_URL"; then
+            echo "curl download failed; falling back to wget" >&2
+            rm -f "$archive"
+            wget --tries=8 --timeout=60 --waitretry=5 -O "$archive" "$TOOLCHAIN_URL"
+          fi
           echo "$TOOLCHAIN_SHA256  $archive" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/toolchain-extract"
           tar --zstd -xf "$archive" -C "$RUNNER_TEMP/toolchain-extract"
